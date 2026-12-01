@@ -10,7 +10,7 @@ default-members = ["."]
 resolver = "3"
 
 [workspace.package]
-version = "1.0.0-beta.4"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
@@ -82,10 +82,10 @@ zmodem2 = "0.7.3"
 
 rand = "0.10.4"
 tempfile = "3.27.0"
-nutty-core = { path = "crates/nutty-core", version = "1.0.0-beta.4" }
-nutty-terminal = { path = "crates/nutty-terminal", version = "1.0.0-beta.4" }
-nutty-ssh = { path = "crates/nutty-ssh", version = "1.0.0-beta.4" }
-nutty-ai = { path = "crates/nutty-ai", version = "1.0.0-beta.4" }
+nutty-core = { path = "crates/nutty-core", version = "1.0.0-rc.1" }
+nutty-terminal = { path = "crates/nutty-terminal", version = "1.0.0-rc.1" }
+nutty-ssh = { path = "crates/nutty-ssh", version = "1.0.0-rc.1" }
+nutty-ai = { path = "crates/nutty-ai", version = "1.0.0-rc.1" }
 windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Security",

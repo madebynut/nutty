@@ -5381,7 +5381,7 @@ dependencies = [
 
 [[package]]
 name = "nutty"
-version = "1.0.0-beta.4"
+version = "1.0.0-rc.1"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -5415,7 +5415,7 @@ dependencies = [
 
 [[package]]
 name = "nutty-ai"
-version = "1.0.0-beta.4"
+version = "1.0.0-rc.1"
 dependencies = [
  "agent-client-protocol",
  "anyhow",
@@ -5442,7 +5442,7 @@ dependencies = [
 
 [[package]]
 name = "nutty-core"
-version = "1.0.0-beta.4"
+version = "1.0.0-rc.1"
 dependencies = [
  "aes-gcm",
  "alacritty_terminal",
@@ -5473,7 +5473,7 @@ dependencies = [
 
 [[package]]
 name = "nutty-ssh"
-version = "1.0.0-beta.4"
+version = "1.0.0-rc.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -5499,7 +5499,7 @@ dependencies = [
 
 [[package]]
 name = "nutty-terminal"
-version = "1.0.0-beta.4"
+version = "1.0.0-rc.1"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
