@@ -29,7 +29,7 @@ git tag -a v1.0.0-rc.1-test.1 -m "Nutty 1.0.0-rc.1 packaging trial"
 
 | 产物 | 构建环境 | 内容 |
 | --- | --- | --- |
-| `Nutty-<tag>-macos-aarch64.zip` | macOS 15 ARM64 | Apple Silicon `Nutty.app` |
+| `Nutty-<tag>-macos-aarch64.zip` | macOS 26 ARM64 | Apple Silicon `Nutty.app` |
 | `Nutty-<tag>-macos-x86_64.zip` | macOS 15 Intel | Intel `Nutty.app` |
 | `Nutty-<tag>-windows-x86_64.zip` | Windows Server 2025 / MSVC | `Nutty.exe`、许可证、第三方声明、更新日志和使用说明 |
 | `Nutty-<tag>-linux-x86_64.tar.gz` | Ubuntu 24.04 x86_64 | `Nutty`、桌面项、图标、许可证、第三方声明、更新日志和使用说明 |

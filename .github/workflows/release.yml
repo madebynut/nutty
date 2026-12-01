@@ -24,7 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          # macos-15 arm64 runners repeatedly failed to be acquired (cancelled after
+          # 15 minutes); macos-26 is the arm64 image behind macos-latest.
+          # MACOSX_DEPLOYMENT_TARGET keeps the build compatible with macOS 13.
+          - os: macos-26
             platform: macos-aarch64
           - os: macos-15-intel
             platform: macos-x86_64
