@@ -10,26 +10,26 @@ default-members = ["."]
 resolver = "3"
 
 [workspace.package]
-version = "1.0.0-beta.3"
+version = "1.0.0-beta.4"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.100"
 license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
 alacritty_terminal = "0.26.0"
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 aes-gcm = "0.11.1"
 argon2 = "0.6.0"
 async-channel = "2.5.0"
 dirs = "7.0.0"
 futures-util = "0.3.34"
-gpui-kit = "0.10.0"
+gpui-kit = "0.12.0"
 getrandom = "0.4.3"
 keyring = "4.2.0"
 portable-pty = "0.9.0"
-rig-core = { version = "0.47.0", features = ["reqwest"] }
-rig-reqwest = "0.47.0"
+rig-core = { version = "0.47.1", features = ["reqwest"] }
+rig-reqwest = "0.47.1"
 reqwest = { version = "0.13.5", default-features = false, features = [
     "json",
     "rustls",
@@ -48,20 +48,20 @@ image = { version = "0.25.10", default-features = false, features = [
     "webp",
 ] }
 flate2 = "1.1.11"
-rmcp = { version = "3.11.0", default-features = false, features = [
+rmcp = { version = "3.12.0", default-features = false, features = [
     "client",
     "transport-child-process",
     "transport-streamable-http-client-reqwest",
     "reqwest",
 ] }
-agent-client-protocol = { version = "5.5.1", features = ["process"] }
+agent-client-protocol = { version = "5.6.1", features = ["process"] }
 # Pinned to a reviewed commit; bump deliberately after reviewing upstream changes.
 russh = "0.65.4"
 russh-sftp = "4.0.0"
 semver = "1.0.28"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 tokio = { version = "1.54.1", features = [
     "rt-multi-thread",
     "sync",
@@ -82,11 +82,11 @@ zmodem2 = "0.7.3"
 
 rand = "0.10.4"
 tempfile = "3.27.0"
-nutty-core = { path = "crates/nutty-core", version = "1.0.0-beta.3" }
-nutty-terminal = { path = "crates/nutty-terminal", version = "1.0.0-beta.3" }
-nutty-ssh = { path = "crates/nutty-ssh", version = "1.0.0-beta.3" }
-nutty-ai = { path = "crates/nutty-ai", version = "1.0.0-beta.3" }
-windows-sys = { version = "0.61.2", features = [
+nutty-core = { path = "crates/nutty-core", version = "1.0.0-beta.4" }
+nutty-terminal = { path = "crates/nutty-terminal", version = "1.0.0-beta.4" }
+nutty-ssh = { path = "crates/nutty-ssh", version = "1.0.0-beta.4" }
+nutty-ai = { path = "crates/nutty-ai", version = "1.0.0-beta.4" }
+windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",

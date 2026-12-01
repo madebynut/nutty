@@ -76,6 +76,9 @@ struct Pane {
     directory: Option<String>,
     dock: PaneDock,
     bounds: PanelBounds,
+    /// Repeats input typed or sent in this pane in the other panes of its tab. Each
+    /// pane has its own switch; panes without it keep their input to themselves.
+    broadcast: bool,
     _observe: Subscription,
     _events: Subscription,
 }
@@ -397,11 +400,10 @@ pub(crate) struct WorkspaceView {
     /// Increments each time the sidebar is opened, replaying its slide-in.
     sidebar_reveal: u64,
     /// Which saved connections the sidebar lists.
-    sidebar_role: crate::config::ConnectionRole,
-    collapsed_connection_groups: HashSet<(crate::config::ConnectionRole, Option<String>)>,
+    sidebar_list: sidebar::SidebarList,
+    collapsed_connection_groups: HashSet<(sidebar::SidebarList, Option<String>)>,
     tool_size: PanelSize,
     panel_bounds: PanelBounds,
-    broadcast: bool,
     tool: Tool,
     modal: Option<Modal>,
     modal_focus: gpui_kit::FocusHandle,
@@ -605,11 +607,10 @@ impl WorkspaceView {
             connecting: Default::default(),
             sidebar: PanelSize::sidebar(238.),
             sidebar_reveal: 0,
-            sidebar_role: Default::default(),
+            sidebar_list: Default::default(),
             collapsed_connection_groups: HashSet::new(),
             tool_size: PanelSize::sidebar(340.),
             panel_bounds: Default::default(),
-            broadcast: false,
             tool: Tool::Hidden,
             modal: None,
             modal_focus: cx.focus_handle(),
@@ -1079,36 +1080,22 @@ impl WorkspaceView {
                 PaneEvent::Focused => {
                     workspace.activate_pane(id, cx);
                 }
-                PaneEvent::Input(bytes) if workspace.broadcast => {
-                    if let Some(tab) = workspace
-                        .tabs
-                        .iter()
-                        .find(|tab| Some(tab.id) == workspace.active_tab)
-                    {
-                        for target in tab.layout.panes() {
-                            if target != id
-                                && let Some(pane) = workspace.panes.get(&target)
-                                && let Err(error) =
-                                    pane.view.read(cx).terminal.engine.input(bytes.clone())
-                            {
-                                workspace.status = Some(error.to_string());
-                            }
+                PaneEvent::Input(bytes) => {
+                    for target in workspace.broadcast_targets(id) {
+                        if let Some(pane) = workspace.panes.get(&target)
+                            && let Err(error) =
+                                pane.view.read(cx).terminal.engine.input(bytes.clone())
+                        {
+                            workspace.status = Some(error.to_string());
                         }
                     }
                 }
-                PaneEvent::Paste(text) if workspace.broadcast => {
-                    if let Some(tab) = workspace
-                        .tabs
-                        .iter()
-                        .find(|tab| Some(tab.id) == workspace.active_tab)
-                    {
-                        for target in tab.layout.panes() {
-                            if target != id
-                                && let Some(pane) = workspace.panes.get(&target)
-                                && let Err(error) = pane.view.read(cx).terminal.engine.paste(text)
-                            {
-                                workspace.status = Some(error.to_string());
-                            }
+                PaneEvent::Paste(text) => {
+                    for target in workspace.broadcast_targets(id) {
+                        if let Some(pane) = workspace.panes.get(&target)
+                            && let Err(error) = pane.view.read(cx).terminal.engine.paste(text)
+                        {
+                            workspace.status = Some(error.to_string());
                         }
                     }
                 }
@@ -1152,6 +1139,7 @@ impl WorkspaceView {
                 directory: None,
                 dock: PaneDock::default(),
                 bounds: Default::default(),
+                broadcast: false,
                 _observe: observe,
                 _events: events,
             },
@@ -2496,7 +2484,7 @@ impl WorkspaceView {
         let p = self.palette();
         let width = self.sidebar.extent(self.sidebar_limit(PanelEdge::Left));
         let compact = width < 225.;
-        let role = self.sidebar_role;
+        let list = self.sidebar_list;
         let query = self.filter.read(cx).value().to_string();
         let sidebar = div()
             .flex()
@@ -2549,13 +2537,14 @@ impl WorkspaceView {
                         icon_button(
                             "new-connection",
                             IconName::Plus,
-                            crate::i18n::text(match role {
-                                crate::config::ConnectionRole::Host => "新建连接",
-                                crate::config::ConnectionRole::Jump => "新建跳板机",
+                            crate::i18n::text(match list {
+                                sidebar::SidebarList::Hosts => "新建连接",
+                                sidebar::SidebarList::Sftp => "新建 SFTP 连接",
+                                sidebar::SidebarList::Jump => "新建跳板机",
                             }),
                         )
                         .on_click(cx.listener(
-                            move |view, _, window, cx| view.new_connection(role, window, cx),
+                            move |view, _, window, cx| view.new_connection(list, window, cx),
                         )),
                     ),
             )
@@ -2577,16 +2566,17 @@ impl WorkspaceView {
                         (self.store.profile.preferences.ui_font_size - 2.).max(12.)
                     ))
                     .text_color(rgb(p.muted))
-                    .child(crate::i18n::text(match role {
-                        crate::config::ConnectionRole::Host => "工作区",
-                        crate::config::ConnectionRole::Jump => "跳板机",
+                    .child(crate::i18n::text(match list {
+                        sidebar::SidebarList::Hosts => "SSH 服务器",
+                        sidebar::SidebarList::Sftp => "SFTP",
+                        sidebar::SidebarList::Jump => "跳板机",
                     }))
                     .child(
                         self.store
                             .profile
                             .connections
                             .iter()
-                            .filter(|connection| connection.role == role)
+                            .filter(|connection| list.contains(connection))
                             .count()
                             .to_string(),
                     ),
@@ -3800,11 +3790,34 @@ impl Render for WorkspaceView {
                                     .map(|node| format!("SSH · {}", node.connection.host))
                                     .unwrap_or_else(|| crate::i18n::text("本地").into()),
                             )
-                            .children(self.broadcast.then(|| {
-                                div()
-                                    .text_color(rgb(p.accent))
-                                    .child(crate::i18n::text("广播输入已开启"))
-                            })),
+                            .children(
+                                self.active_pane
+                                    .filter(|id| {
+                                        self.panes.get(id).is_some_and(|pane| pane.broadcast)
+                                    })
+                                    .map(|id| {
+                                        // The group counts this pane plus the other
+                                        // broadcasting panes of its tab.
+                                        let others = self.broadcast_targets(id).len();
+                                        let (color, label) = if others == 0 {
+                                            (
+                                                p.warning,
+                                                crate::i18n::text("广播中 · 没有其他终端开启广播")
+                                                    .to_string(),
+                                            )
+                                        } else {
+                                            (
+                                                p.accent,
+                                                crate::i18n::text("广播中 · {} 个终端").replacen(
+                                                    "{}",
+                                                    &(others + 1).to_string(),
+                                                    1,
+                                                ),
+                                            )
+                                        };
+                                        div().text_color(rgb(color)).child(label)
+                                    }),
+                            ),
                     )
                     .children(
                         self.active_pane

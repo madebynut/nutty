@@ -17,7 +17,40 @@ use gpui_kit::{
 };
 
 use super::{WorkspaceView, icon_button};
-use crate::config::{Connection, ConnectionRole};
+use crate::config::{Connection, ConnectionKind, ConnectionRole};
+
+/// Which saved connections the sidebar lists; each activity bar entry owns one.
+/// Jump hosts keep their own list whatever their kind, standalone SFTP connections
+/// get theirs, and the rest are terminal connections.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) enum SidebarList {
+    #[default]
+    Hosts,
+    Sftp,
+    Jump,
+}
+
+impl SidebarList {
+    pub(super) fn contains(self, connection: &Connection) -> bool {
+        match self {
+            Self::Jump => connection.role == ConnectionRole::Jump,
+            Self::Sftp => {
+                connection.role == ConnectionRole::Host && connection.kind == ConnectionKind::Sftp
+            }
+            Self::Hosts => {
+                connection.role == ConnectionRole::Host && connection.kind != ConnectionKind::Sftp
+            }
+        }
+    }
+
+    /// Role a connection created from this list is saved with.
+    pub(super) fn role(self) -> ConnectionRole {
+        match self {
+            Self::Jump => ConnectionRole::Jump,
+            Self::Hosts | Self::Sftp => ConnectionRole::Host,
+        }
+    }
+}
 
 struct ConnectionGroup<'a> {
     name: Option<&'a str>,
@@ -26,13 +59,13 @@ struct ConnectionGroup<'a> {
 
 fn connection_groups<'a>(
     connections: &'a [Connection],
-    role: ConnectionRole,
+    list: SidebarList,
     query: &str,
 ) -> Vec<ConnectionGroup<'a>> {
     let query = query.trim().to_lowercase();
     let mut groups: BTreeMap<Option<&str>, Vec<&Connection>> = BTreeMap::new();
     for connection in connections {
-        if connection.role != role {
+        if !list.contains(connection) {
             continue;
         }
         if !format!(
@@ -68,8 +101,8 @@ impl WorkspaceView {
         query: &str,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let role = self.sidebar_role;
-        let groups = connection_groups(&self.store.profile.connections, role, query);
+        let list = self.sidebar_list;
+        let groups = connection_groups(&self.store.profile.connections, list, query);
         // A successful pane owns this status until it is closed, including hidden tabs.
         // Registry entries, probes and failed opens must never turn a saved row green.
         let connected: HashSet<_> = self
@@ -88,17 +121,19 @@ impl WorkspaceView {
                     .text_color(rgb(p.muted))
                     .child(crate::i18n::text(
                         match (
-                            role,
+                            list,
                             self.store
                                 .profile
                                 .connections
                                 .iter()
-                                .any(|connection| connection.role == role),
+                                .any(|connection| list.contains(connection)),
                         ) {
-                            (ConnectionRole::Host, false) => "还没有保存的连接",
-                            (ConnectionRole::Host, true) => "没有匹配的连接",
-                            (ConnectionRole::Jump, false) => "还没有保存的跳板机",
-                            (ConnectionRole::Jump, true) => "没有匹配的跳板机",
+                            (SidebarList::Hosts, false) => "还没有保存的连接",
+                            (SidebarList::Hosts, true) => "没有匹配的连接",
+                            (SidebarList::Sftp, false) => "还没有保存的 SFTP 连接",
+                            (SidebarList::Sftp, true) => "没有匹配的 SFTP 连接",
+                            (SidebarList::Jump, false) => "还没有保存的跳板机",
+                            (SidebarList::Jump, true) => "没有匹配的跳板机",
                         },
                     ))
                     .into_any_element(),
@@ -107,7 +142,7 @@ impl WorkspaceView {
         groups
             .into_iter()
             .map(|group| {
-                let key = (role, group.name.map(str::to_owned));
+                let key = (list, group.name.map(str::to_owned));
                 let expanded = searching || !self.collapsed_connection_groups.contains(&key);
                 let label = group.name.unwrap_or_else(|| crate::i18n::text("未分组"));
                 let group_id = format!("connection-group-{key:?}");
@@ -225,9 +260,12 @@ impl WorkspaceView {
                             )
                             .into_any_element()
                     } else {
-                        Icon::new(match connection.role {
-                            ConnectionRole::Host => IconName::Server,
-                            ConnectionRole::Jump => super::activity_bar::JUMP_HOST_ICON,
+                        Icon::new(match (connection.role, connection.kind) {
+                            (ConnectionRole::Jump, _) => super::activity_bar::JUMP_HOST_ICON,
+                            (ConnectionRole::Host, ConnectionKind::Sftp) => {
+                                super::activity_bar::SFTP_ICON
+                            }
+                            (ConnectionRole::Host, _) => IconName::Server,
                         })
                         .size_5()
                         .flex_shrink_0()
@@ -340,7 +378,7 @@ mod tests {
             connection("db", "three.test", "Work"),
             connection("named", "four.test", "未分组"),
         ];
-        let groups = connection_groups(&connections, ConnectionRole::Host, "");
+        let groups = connection_groups(&connections, SidebarList::Hosts, "");
         assert_eq!(groups.len(), 3);
         assert_eq!(groups[0].name, Some("Work"));
         assert_eq!(
@@ -363,16 +401,38 @@ mod tests {
             connection("Database", "db.test", "Production"),
             connection("Sandbox", "sandbox.test", "Lab"),
         ];
-        let group = connection_groups(&connections, ConnectionRole::Host, " PRODUCTION ");
+        let group = connection_groups(&connections, SidebarList::Hosts, " PRODUCTION ");
         assert_eq!(group.len(), 1);
         assert_eq!(group[0].connections.len(), 2);
-        let name = connection_groups(&connections, ConnectionRole::Host, " api ");
+        let name = connection_groups(&connections, SidebarList::Hosts, " api ");
         assert_eq!(name.len(), 1);
         assert_eq!(name[0].connections[0].id, connections[0].id);
-        let host = connection_groups(&connections, ConnectionRole::Host, "DB.TEST");
+        let host = connection_groups(&connections, SidebarList::Hosts, "DB.TEST");
         assert_eq!(host.len(), 1);
         assert_eq!(host[0].connections[0].id, connections[1].id);
-        assert!(connection_groups(&connections, ConnectionRole::Host, "missing").is_empty());
+        assert!(connection_groups(&connections, SidebarList::Hosts, "missing").is_empty());
+    }
+
+    #[test]
+    fn sftp_connections_get_their_own_list_and_jump_hosts_stay_in_theirs() {
+        let mut connections = vec![
+            connection("shell", "one.test", ""),
+            connection("files", "two.test", ""),
+            connection("bastion", "three.test", ""),
+        ];
+        connections[1].kind = ConnectionKind::Sftp;
+        connections[2].kind = ConnectionKind::Sftp;
+        connections[2].role = ConnectionRole::Jump;
+        let ids = |list| {
+            connection_groups(&connections, list, "")
+                .into_iter()
+                .flat_map(|group| group.connections)
+                .map(|c| c.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(SidebarList::Hosts), vec![connections[0].id]);
+        assert_eq!(ids(SidebarList::Sftp), vec![connections[1].id]);
+        assert_eq!(ids(SidebarList::Jump), vec![connections[2].id]);
     }
 
     #[test]
@@ -380,12 +440,12 @@ mod tests {
         let mut connections = vec![connection("api", "app.test", "Old")];
         let id = connections[0].id;
         connections[0].group = "New".into();
-        let groups = connection_groups(&connections, ConnectionRole::Host, "");
+        let groups = connection_groups(&connections, SidebarList::Hosts, "");
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].name, Some("New"));
         assert_eq!(groups[0].connections[0].id, id);
         connections[0].group.clear();
-        let groups = connection_groups(&connections, ConnectionRole::Host, "");
+        let groups = connection_groups(&connections, SidebarList::Hosts, "");
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].name, None);
         assert_eq!(groups[0].connections[0].id, id);

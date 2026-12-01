@@ -81,7 +81,7 @@ Streamable HTTP 地址	Streamable HTTP endpoint
 密码	Password
 密码 · 保存在系统钥匙串	Password · Stored in the system keychain
 对话绑定此终端 · Enter 换行	Conversation belongs to this terminal · Enter adds a line
-工作区	Workspace
+SSH 服务器	SSH servers
 工作目录	Working directory
 工作目录不存在	Working directory does not exist
 工具调用显示参数供你确认。连接、工具结果和代理会话随所属终端结束或重置。	Review tool arguments before execution. Connections, results and agent sessions end or reset with their terminal.
@@ -90,8 +90,9 @@ Streamable HTTP 地址	Streamable HTTP endpoint
 已拒绝	Rejected
 帮助	Help
 常规	General
-广播到当前标签的终端	Broadcast to terminals in this tab
-广播输入已开启	Broadcast input enabled
+加入广播：与本标签内开启广播的终端同步输入	Join broadcast: share input with terminals in this tab that have broadcast on
+广播中 · {} 个终端	Broadcasting · {} terminals
+广播中 · 没有其他终端开启广播	Broadcasting · No other terminal has broadcast on
 待发送 · 此窗格	Ready to send · This pane
 待确认 · 执行前请检查参数	Review arguments before execution
 打开本地终端	Open local terminal
@@ -1019,6 +1020,11 @@ OSC 52 写入，常见于远端 tmux、vim；读取剪贴板始终询问	OSC 52 
 还没有保存的跳板机	No saved jump hosts yet
 没有匹配的跳板机	No matching jump hosts
 新建跳板机	New jump host
+广播未发送到部分终端：{}	Broadcast did not reach some terminals: {}
+命令语言与该终端 Shell 不匹配	Command language does not match this terminal's shell
+新建 SFTP 连接	New SFTP connection
+还没有保存的 SFTP 连接	No saved SFTP connections yet
+没有匹配的 SFTP 连接	No matching SFTP connections
 命令包含双向文本控制字符，显示内容可能与实际命令不同	Command contains bidirectional text controls; what is displayed may differ from the command that runs
 配置超过 2 MiB，未保存；请删除部分连接或其他条目	Configuration exceeds 2 MiB and was not saved. Remove some connections or other entries
 {} 的 ServerAliveInterval 超过 3600 秒，已使用 3600	{}: ServerAliveInterval exceeds 3600 seconds; using 3600

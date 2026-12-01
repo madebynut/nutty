@@ -151,6 +151,13 @@ fn discover(directories: &[PathBuf]) -> Vec<Detected> {
             None,
             &["acp"][..],
         ),
+        (
+            "Kiro CLI",
+            &["kiro-cli", "kiro-cli.exe"][..],
+            None,
+            None,
+            &["acp"][..],
+        ),
     ] {
         let adapter = adapter.and_then(|name| find(directories, &[name]));
         let Some(program) = find(directories, commands).or_else(|| adapter.clone()) else {
@@ -261,7 +268,7 @@ mod tests {
     fn installed_cli_and_adapter_are_distinct_and_path_precedence_is_preserved()
     -> std::io::Result<()> {
         let root = tempfile::tempdir()?;
-        for name in ["codex", "claude", "cursor-agent", "npx"] {
+        for name in ["codex", "claude", "cursor-agent", "kiro-cli", "npx"] {
             let path = root.path().join(if cfg!(windows) {
                 format!("{name}.cmd")
             } else {
@@ -278,9 +285,16 @@ mod tests {
         let result = discover(&directories);
         assert_eq!(
             result.len(),
-            3,
+            4,
             "one row per installed Agent, even when PATH repeats"
         );
+        let kiro = result
+            .iter()
+            .find(|agent| agent.name == "Kiro CLI")
+            .expect("Kiro fixture");
+        let launch = kiro.launch.as_ref().expect("native ACP recipe");
+        assert_eq!(launch.program, kiro.executable);
+        assert_eq!(launch.args, ["acp"]);
         let codex = result
             .iter()
             .find(|agent| agent.name == "Codex")

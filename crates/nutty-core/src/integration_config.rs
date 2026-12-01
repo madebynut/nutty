@@ -108,6 +108,8 @@ impl Process {
             Some((self.program.clone(), Vec::new()))
         } else if name == "opencode" {
             Some((self.program.clone(), vec!["auth".into(), "login".into()]))
+        } else if name == "kiro-cli" {
+            Some((self.program.clone(), vec!["login".into()]))
         } else {
             None
         }
@@ -201,4 +203,23 @@ pub struct Agent {
     pub name: String,
     pub enabled: bool,
     pub process: Process,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kiro_cli_signs_in_with_its_own_login_command() {
+        let process = Process {
+            program: PathBuf::from("/opt/tools/kiro-cli"),
+            args: vec!["acp".into()],
+            directory: std::env::temp_dir(),
+            environment: false,
+        };
+        assert_eq!(
+            process.login_recipe(),
+            Some((PathBuf::from("/opt/tools/kiro-cli"), vec!["login".into()]))
+        );
+    }
 }

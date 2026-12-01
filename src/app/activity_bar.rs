@@ -1,5 +1,5 @@
 //! VS Code style activity bar: a fixed narrow column that opens a local terminal,
-//! the connection and jump host sidebars, and settings.
+//! the connection, SFTP and jump host sidebars, and settings.
 
 use std::time::Duration;
 
@@ -10,8 +10,8 @@ use gpui_kit::{
     rgb,
 };
 
+use super::sidebar::SidebarList;
 use super::{PanelEdge, WorkspaceView, panels};
-use crate::config::ConnectionRole;
 use crate::theme::Palette;
 
 /// Width of the fixed column at the window's left edge.
@@ -35,6 +35,8 @@ const LOGO: f32 = 26.;
 
 /// Marks jump hosts in the activity bar, the jump host list and route previews.
 pub(super) const JUMP_HOST_ICON: IconName = IconName::Waypoints;
+/// Marks standalone SFTP connections in the activity bar and the SFTP list.
+pub(super) const SFTP_ICON: IconName = IconName::FolderOpen;
 
 type ClickHandler = Box<dyn Fn(&gpui_kit::ClickEvent, &mut gpui_kit::Window, &mut gpui_kit::App)>;
 const REVEAL: Duration = Duration::from_millis(160);
@@ -80,13 +82,13 @@ impl WorkspaceView {
         }
     }
 
-    /// Activity bar click: an open sidebar switches to `role`'s list, or closes when
-    /// it already shows that list; a closed sidebar opens on it.
-    fn show_sidebar(&mut self, role: ConnectionRole, window: &mut Window, cx: &mut Context<Self>) {
-        if self.sidebar.open && self.sidebar_role != role {
-            self.sidebar_role = role;
+    /// Activity bar click: an open sidebar switches to `list`, or closes when it
+    /// already shows that list; a closed sidebar opens on it.
+    fn show_sidebar(&mut self, list: SidebarList, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sidebar.open && self.sidebar_list != list {
+            self.sidebar_list = list;
         } else {
-            self.sidebar_role = role;
+            self.sidebar_list = list;
             self.toggle_sidebar();
             if !self.sidebar.open {
                 self.focus_terminal(window, cx);
@@ -120,7 +122,7 @@ impl WorkspaceView {
     ) -> AnyElement {
         let p = self.palette();
         let sidebar_open = self.sidebar.extent(self.sidebar_limit(PanelEdge::Left)) > 0.;
-        let showing = |role| sidebar_open && self.sidebar_role == role;
+        let showing = |list| sidebar_open && self.sidebar_list == list;
         let item = |id: &'static str,
                     icon: IconName,
                     label: &str,
@@ -190,18 +192,27 @@ impl WorkspaceView {
                         "activity-connections",
                         IconName::Server,
                         crate::i18n::text("连接"),
-                        showing(ConnectionRole::Host),
+                        showing(SidebarList::Hosts),
                         Box::new(cx.listener(|view, _, window, cx| {
-                            view.show_sidebar(ConnectionRole::Host, window, cx)
+                            view.show_sidebar(SidebarList::Hosts, window, cx)
+                        })),
+                    ))
+                    .child(item(
+                        "activity-sftp",
+                        SFTP_ICON,
+                        "SFTP",
+                        showing(SidebarList::Sftp),
+                        Box::new(cx.listener(|view, _, window, cx| {
+                            view.show_sidebar(SidebarList::Sftp, window, cx)
                         })),
                     ))
                     .child(item(
                         "activity-jump-hosts",
                         JUMP_HOST_ICON,
                         crate::i18n::text("跳板机"),
-                        showing(ConnectionRole::Jump),
+                        showing(SidebarList::Jump),
                         Box::new(cx.listener(|view, _, window, cx| {
-                            view.show_sidebar(ConnectionRole::Jump, window, cx)
+                            view.show_sidebar(SidebarList::Jump, window, cx)
                         })),
                     )),
             )

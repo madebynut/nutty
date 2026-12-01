@@ -420,13 +420,18 @@ impl WorkspaceView {
                 icon_button(
                     format!("pane-broadcast-{id}"),
                     IconName::RadioTower,
-                    crate::i18n::text("广播到当前标签的终端"),
+                    crate::i18n::text("加入广播：与本标签内开启广播的终端同步输入"),
                 )
-                .when(self.broadcast, |button| button.primary())
+                .when(
+                    self.panes.get(&id).is_some_and(|pane| pane.broadcast),
+                    |button| button.primary(),
+                )
                 .disabled(closed)
                 .on_click(cx.listener(move |view, _, _, cx| {
                     view.activate_pane(id, cx);
-                    view.broadcast = !view.broadcast;
+                    if let Some(pane) = view.panes.get_mut(&id) {
+                        pane.broadcast = !pane.broadcast;
+                    }
                     cx.notify();
                 })),
             )

@@ -4,7 +4,7 @@ Nutty 的 Windows 版本使用原生 GPUI/Direct3D 窗口、ConPTY 和 Windows �
 
 ## 安装
 
-支持 Windows 10 1809 及以上、Windows 11（x86_64）。建议使用仍在微软支持周期内的 Windows 11，并更新显卡驱动。解压 Windows ZIP 后运行 `Nutty.exe`，无需管理员权限。测试版本未作 Authenticode 签名，尚未建立 SmartScreen 信誉。
+支持 Windows 10 1809 及以上、Windows 11（x86_64）。建议使用仍在微软支持周期内的 Windows 11，并更新显卡驱动。解压 Windows ZIP 后运行 `Nutty.exe`，无需管理员权限。发布包未作 Authenticode 签名，尚未建立 SmartScreen 信誉。
 
 默认本地终端为 Windows PowerShell。设置中可选择已安装的 PowerShell 7、cmd.exe 等 Shell；PowerShell 自动保留用户 profile/提示符，并发送目录与命令边界。cmd.exe 启动时发送目录和命令边界；自定义 `PROMPT` 只在不含 `%&|<>^"` 等特殊字符时保留，否则使用 `$P$G`。
 

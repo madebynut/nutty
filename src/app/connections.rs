@@ -255,10 +255,10 @@ impl WorkspaceView {
             refresh_proxy_choices(&mut draft.form, &self.store.profile, current, window, cx);
         }
     }
-    /// Opens an empty connection form whose result is listed under `role`.
+    /// Opens an empty connection form whose result is listed under `list`.
     pub(super) fn new_connection(
         &mut self,
-        role: ConnectionRole,
+        list: super::sidebar::SidebarList,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -266,7 +266,10 @@ impl WorkspaceView {
         if let Some(form) = &mut self.form
             && form.editing.is_none()
         {
-            form.connection_role = role;
+            form.connection_role = list.role();
+            if list == super::sidebar::SidebarList::Sftp {
+                form.connection_kind = crate::config::ConnectionKind::Sftp;
+            }
         }
     }
 
@@ -648,7 +651,7 @@ impl WorkspaceView {
             });
             match editing {
                 Some(_) => self.connection_form(editing, window, cx),
-                None => self.new_connection(ConnectionRole::Jump, window, cx),
+                None => self.new_connection(super::sidebar::SidebarList::Jump, window, cx),
             }
         }
     }

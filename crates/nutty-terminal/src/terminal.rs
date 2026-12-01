@@ -109,6 +109,8 @@ struct Core {
     generation: u64,
     automation_revision: u64,
     title: String,
+    /// Title shown when a program resets or clears its own (empty OSC 0/2, ResetTitle).
+    default_title: String,
     closed: bool,
     paused: bool,
     awaiting_echo: bool,
@@ -198,6 +200,7 @@ impl Terminal {
                 id,
                 generation: 0,
                 automation_revision: 0,
+                default_title: title.clone(),
                 title,
                 closed: false,
                 paused: false,
@@ -735,10 +738,16 @@ impl Engine {
         while let Ok(event) = events.try_recv() {
             match event {
                 Event::Title(title) => {
-                    self.core
-                        .lock()
-                        .expect("terminal state lock poisoned")
-                        .title = title
+                    let mut core = self.core.lock().expect("terminal state lock poisoned");
+                    core.title = if title.trim().is_empty() {
+                        core.default_title.clone()
+                    } else {
+                        title
+                    };
+                }
+                Event::ResetTitle => {
+                    let mut core = self.core.lock().expect("terminal state lock poisoned");
+                    core.title = core.default_title.clone();
                 }
                 Event::PtyWrite(text) => {
                     let text = if text == "\x1b[?6c" {
@@ -1650,6 +1659,25 @@ fn visible_prompt(core: &Core) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cleared_or_reset_titles_fall_back_to_the_starting_title() {
+        let (terminal, _input) = Terminal::channel(&Preferences::default(), "zsh".into());
+        // Programs such as Claude Code set a title, then clear it when they exit.
+        terminal.engine.feed(b"\x1b]0;claude\x07");
+        assert_eq!(terminal.engine.snapshot().title, "claude");
+        terminal.engine.feed(b"\x1b]0;\x07");
+        assert_eq!(terminal.engine.snapshot().title, "zsh");
+        terminal.engine.feed(b"\x1b]2;  \x07");
+        assert_eq!(terminal.engine.snapshot().title, "zsh");
+        // XTPUSHTITLE while the program never set one, a title, then XTPOPTITLE:
+        // the popped "no title" resets it.
+        let (terminal, _input) = Terminal::channel(&Preferences::default(), "zsh".into());
+        terminal.engine.feed(b"\x1b[22;0t\x1b]2;vim\x07");
+        assert_eq!(terminal.engine.snapshot().title, "vim");
+        terminal.engine.feed(b"\x1b[23;0t");
+        assert_eq!(terminal.engine.snapshot().title, "zsh");
+    }
 
     #[test]
     fn osc52_copies_text_and_paste_waits_for_an_explicit_answer() -> Result<()> {

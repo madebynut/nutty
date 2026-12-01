@@ -56,6 +56,19 @@ impl SelectItem for ChoiceItem {
 
 pub(super) type AssistantChoices = SearchableVec<ChoiceItem>;
 
+/// The other broadcasting panes of `panes` (one tab's layout) when `source` broadcasts
+/// itself; empty otherwise.
+fn broadcast_group(panes: &[Uuid], source: Uuid, broadcasting: impl Fn(Uuid) -> bool) -> Vec<Uuid> {
+    if !broadcasting(source) {
+        return Vec::new();
+    }
+    panes
+        .iter()
+        .copied()
+        .filter(|pane| *pane != source && broadcasting(*pane))
+        .collect()
+}
+
 /// Enabled providers followed by enabled Agents, labelled as before.
 pub(super) fn assistant_choices(
     providers: &[Provider],
@@ -382,6 +395,24 @@ impl WorkspaceView {
             });
         }
     }
+    /// The tab whose layout holds `pane`.
+    pub(super) fn pane_tab(&self, pane: Uuid) -> Option<&super::Tab> {
+        self.tabs
+            .iter()
+            .find(|tab| tab.layout.panes().contains(&pane))
+    }
+    /// Panes that repeat input from `source`. The broadcast switch joins a pane to its
+    /// tab's broadcast group: input sent in a member reaches the other members only.
+    /// Panes with the switch off neither send nor receive, and other tabs never do.
+    pub(super) fn broadcast_targets(&self, source: Uuid) -> Vec<Uuid> {
+        let Some(tab) = self.pane_tab(source) else {
+            return Vec::new();
+        };
+        broadcast_group(&tab.layout.panes(), source, |pane| {
+            self.panes.get(&pane).is_some_and(|pane| pane.broadcast)
+        })
+    }
+
     pub(super) fn activate_pane(&mut self, id: Uuid, cx: &mut Context<Self>) {
         if self.panes.contains_key(&id) {
             if let Some(tab) = self
@@ -804,6 +835,7 @@ impl WorkspaceView {
                     self.status = None;
                     pane.view
                         .update(cx, |terminal, cx| terminal.focus(window, cx));
+                    self.broadcast_command(id, &text, None, cx);
                 }
                 Err(error) => {
                     pane.assistant.command_error = Some(error.to_string());
@@ -811,6 +843,47 @@ impl WorkspaceView {
             }
         }
         cx.notify();
+    }
+
+    /// In broadcast mode, repeats a command the user sent from `source` (the command
+    /// sender or a clicked assistant card) in the other broadcasting panes of its tab.
+    /// Each pane checks its own prompt. An assistant command carries the shell
+    /// `language` it was written for, and a pane running another shell skips it, as
+    /// the source pane would. Automatic sends stay in the pane that reviewed them.
+    pub(super) fn broadcast_command(
+        &mut self,
+        source: Uuid,
+        command: &str,
+        language: Option<&str>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut failed = Vec::new();
+        for target in self.broadcast_targets(source) {
+            let Some(pane) = self.panes.get(&target) else {
+                continue;
+            };
+            let view = pane.view.read(cx);
+            let engine = &view.terminal.engine;
+            let result = if language.is_some_and(|language| {
+                !command::language_supported(language, &engine.environment())
+            }) {
+                Err(crate::i18n::text("命令语言与该终端 Shell 不匹配").to_string())
+            } else {
+                engine
+                    .send_command(command)
+                    .map_err(|error| error.to_string())
+            };
+            if let Err(error) = result {
+                failed.push(format!("{}：{error}", view.snapshot.title));
+            }
+        }
+        if !failed.is_empty() {
+            self.status = Some(crate::i18n::text("广播未发送到部分终端：{}").replacen(
+                "{}",
+                &failed.join("；"),
+                1,
+            ));
+        }
     }
 
     pub(super) fn ask_pane(&mut self, id: Uuid, window: &mut Window, cx: &mut Context<Self>) {
@@ -1095,6 +1168,9 @@ impl WorkspaceView {
         if proposal.state == CommandState::Sent {
             pane.view
                 .update(cx, |terminal, cx| terminal.focus(window, cx));
+            let text = proposal.text.clone();
+            let language = proposal.language.clone();
+            self.broadcast_command(id, &text, language.as_deref(), cx);
         }
         cx.notify();
     }
@@ -2084,6 +2160,22 @@ impl WorkspaceView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn broadcast_reaches_only_other_panes_with_the_switch_on() {
+        let [a, b, c] = [Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4()];
+        let panes = [a, b, c];
+        let on =
+            |set: &'static [usize]| move |pane: Uuid| set.iter().any(|index| panes[*index] == pane);
+        // A on, B and C off: A keeps its input to itself.
+        assert!(broadcast_group(&panes, a, on(&[0])).is_empty());
+        // A and B on, C off: A reaches B, never C.
+        assert_eq!(broadcast_group(&panes, a, on(&[0, 1])), vec![b]);
+        // C is off, so it neither sends to nor is reached from the group.
+        assert!(broadcast_group(&panes, c, on(&[0, 1])).is_empty());
+        // Everyone on: every other pane.
+        assert_eq!(broadcast_group(&panes, b, on(&[0, 1, 2])), vec![a, c]);
+    }
 
     #[test]
     fn providers_named_like_agents_keep_their_own_identity() {
