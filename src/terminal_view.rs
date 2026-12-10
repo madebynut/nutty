@@ -350,12 +350,28 @@ impl TerminalView {
     }
 
     fn coordinates(&self, position: Point<Pixels>) -> (usize, usize) {
+        let (column, row, _) = self.cell_position(position);
+        (column, row)
+    }
+
+    /// The cell under `position` and whether the pointer is over its right half.
+    /// A pointer left of the grid counts as the left half of the first column, and
+    /// one right of it as the right half of the last column.
+    fn cell_position(&self, position: Point<Pixels>) -> (usize, usize, bool) {
         let x = f32::from(position.x - self.bounds.left()).max(0.);
         let y = f32::from(position.y - self.bounds.top()).max(0.);
+        let width = f32::from(self.cell_width);
+        let last = self.snapshot.columns.saturating_sub(1);
+        let cell = (x / width) as usize;
+        let (column, right_half) = if cell > last {
+            (last, true)
+        } else {
+            (cell, x - cell as f32 * width >= width / 2.)
+        };
         (
-            ((x / f32::from(self.cell_width)) as usize)
-                .min(self.snapshot.columns.saturating_sub(1)),
+            column,
             ((y / f32::from(self.line_height)) as usize).min(self.snapshot.rows.saturating_sub(1)),
+            right_half,
         )
     }
 
@@ -811,10 +827,11 @@ impl Render for TerminalView {
                     {
                         view.mouse_report(event.position, 0, false);
                     } else {
-                        let (column, row) = view.coordinates(event.position);
-                        view.terminal.engine.select(
+                        let (column, row, right_half) = view.cell_position(event.position);
+                        view.terminal.engine.select_at(
                             column,
                             row,
+                            right_half,
                             event.modifiers.shift,
                             match event.click_count {
                                 2 => SelectionType::Semantic,
@@ -852,10 +869,14 @@ impl Render for TerminalView {
                         view.mouse_report(event.position, 35, false);
                     }
                 } else if event.dragging() {
-                    let (column, row) = view.coordinates(event.position);
-                    view.terminal
-                        .engine
-                        .select(column, row, true, SelectionType::Simple);
+                    let (column, row, right_half) = view.cell_position(event.position);
+                    view.terminal.engine.select_at(
+                        column,
+                        row,
+                        right_half,
+                        true,
+                        SelectionType::Simple,
+                    );
                 }
             }))
             .on_scroll(cx.listener(|view, event: &gpui_kit::ScrollEvent, _, cx| {

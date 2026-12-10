@@ -1210,6 +1210,22 @@ impl Engine {
     }
 
     pub fn select(&self, column: usize, row: usize, extend: bool, kind: SelectionType) {
+        self.select_at(column, row, extend, extend, kind);
+    }
+
+    /// Starts or extends a selection at a cell. `right_half` says which half of the
+    /// cell the pointer is over: a selection includes a cell only when the pointer
+    /// crossed into it, so a drag ending on the left half of the first column still
+    /// selects that column, whichever direction the drag went.
+    pub fn select_at(
+        &self,
+        column: usize,
+        row: usize,
+        right_half: bool,
+        extend: bool,
+        kind: SelectionType,
+    ) {
+        let side = if right_half { Side::Right } else { Side::Left };
         let mut core = self.core.lock().expect("terminal state lock poisoned");
         let point = Point::new(
             Line(
@@ -1220,10 +1236,10 @@ impl Engine {
         );
         if extend {
             if let Some(selection) = &mut core.term.selection {
-                selection.update(point, Side::Right);
+                selection.update(point, side);
             }
         } else {
-            core.term.selection = Some(Selection::new(kind, point, Side::Left));
+            core.term.selection = Some(Selection::new(kind, point, side));
         }
         core.generation = core.generation.wrapping_add(1);
         drop(core);
@@ -1659,6 +1675,28 @@ fn visible_prompt(core: &Core) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dragging_to_the_first_column_selects_it_in_both_directions() {
+        let (terminal, _input) = Terminal::channel(&Preferences::default(), "select".into());
+        terminal.engine.feed(b"Babcdef\r\n");
+        // Right to left: start on the right half of 'd', end on the left half of 'B'.
+        terminal
+            .engine
+            .select_at(4, 0, true, false, SelectionType::Simple);
+        terminal
+            .engine
+            .select_at(0, 0, false, true, SelectionType::Simple);
+        assert_eq!(terminal.engine.selection().as_deref(), Some("Babcd"));
+        // Left to right: start on the left half of 'B'.
+        terminal
+            .engine
+            .select_at(0, 0, false, false, SelectionType::Simple);
+        terminal
+            .engine
+            .select_at(2, 0, true, true, SelectionType::Simple);
+        assert_eq!(terminal.engine.selection().as_deref(), Some("Bab"));
+    }
 
     #[test]
     fn cleared_or_reset_titles_fall_back_to_the_starting_title() {

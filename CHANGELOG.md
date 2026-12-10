@@ -4,6 +4,15 @@
 
 发布工作流会把与 `Cargo.toml` 版本号同名的章节作为 GitHub Release 说明，标题格式必须保持为 `## [版本号]`。
 
+## [1.0.0-rc.2]
+### 修复
+- 在终端中拖动选择文字时，行首第一个字符选不中、无法复制（从右往左拖到行首，或拖出终端左边缘时）。现在按指针落在字符的左半边还是右半边决定是否包含该字符，两个方向都能选中行首。
+### 安全
+- `serde_json` 升级到 1.0.157，处理安全公告 [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649)、[RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650) 和 [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659)。
+- `p521` 升级到 0.14.1，处理安全公告 [RUSTSEC-2026-0662](https://rustsec.org/advisories/RUSTSEC-2026-0662)。
+### 变更
+- 依赖的兼容版本更新，包括 Rig 0.47.2、rmcp 3.13、agent-client-protocol 5.7 和 serde 1.0.230；`pin-project-lite` 换下已撤回的版本。
+
 ## [1.0.0-rc.1]
 ### 新增
 - 左侧栏新增「SFTP」模块，与「连接」「跳板机」并列，单独列出、搜索和新建独立 SFTP 连接；从这里新建时类型默认选好 SFTP。原来保存在「连接」中的独立 SFTP 连接会出现在这里，用作跳板机的连接仍只在「跳板机」中。
